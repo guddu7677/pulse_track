@@ -30,12 +30,12 @@ abstract class AppPages {
     ),
     GetPage(
       name: AppRoutes.habitDetail,
-      page: () => const DashboardView(), // replace with HabitDetailView
+      page: () => const DashboardView(), 
       middlewares: [AuthMiddleware(), DeepLinkMiddleware()],
     ),
     GetPage(
       name: AppRoutes.focusSession,
-      page: () => const DashboardView(), // replace with FocusSessionView
+      page: () => const DashboardView(), 
       middlewares: [AuthMiddleware(), DeepLinkMiddleware()],
     ),
   ];

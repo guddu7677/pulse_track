@@ -1,5 +1,7 @@
 import 'package:get/get.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import '../../data/models/task.dart';
+import '../../data/models/habit.dart';
 
 class StorageService extends GetxService {
   static const _tasksBox = 'tasks';
@@ -8,14 +10,17 @@ class StorageService extends GetxService {
 
   Future<StorageService> init() async {
     await Hive.initFlutter();
-    await Hive.openBox(_tasksBox);
-    await Hive.openBox(_habitsBox);
+    Hive.registerAdapter(TaskAdapter());
+    Hive.registerAdapter(HabitAdapter());
+
+    await Hive.openBox<Task>(_tasksBox);
+    await Hive.openBox<Habit>(_habitsBox);
     await Hive.openBox(_settingsBox);
     return this;
   }
 
-  Box get tasks => Hive.box(_tasksBox);
-  Box get habits => Hive.box(_habitsBox);
+  Box<Task> get tasks => Hive.box<Task>(_tasksBox);
+  Box<Habit> get habits => Hive.box<Habit>(_habitsBox);
   Box get settings => Hive.box(_settingsBox);
 
   Future<void> put(String boxName, String key, dynamic value) async {

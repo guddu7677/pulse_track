@@ -1,0 +1,11 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appID": "DEVELOPMENT_TEAM_ID.com.example.pulse-tracker",
+        "paths": [ "/habit/*", "/focus/*" ]
+      }
+    ]
+  }
+}

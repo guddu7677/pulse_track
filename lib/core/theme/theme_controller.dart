@@ -13,10 +13,7 @@ class ThemeController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    // Listen to system theme changes
     ever(themeMode, (_) => Get.changeThemeMode(themeMode.value));
-
-    // Listen to native font scale EventChannel (Task 7)
     _fontScaleChannel.receiveBroadcastStream().listen(
       (dynamic scale) {
         final s = (scale as num).toDouble();
@@ -41,14 +38,44 @@ class ThemeController extends GetxController {
   static ThemeData get darkTheme => ThemeData(
     brightness: Brightness.dark,
     scaffoldBackgroundColor: const Color(0xFF0D0D1A),
-    colorScheme: const ColorScheme.dark(primary: Color(0xFF6C63FF)),
-    appBarTheme: const AppBarTheme(backgroundColor: Colors.transparent, elevation: 0),
+    cardColor: const Color(0xFF1A1A2E),
+    colorScheme: const ColorScheme.dark(
+      primary: Color(0xFF6C63FF),
+      secondary: Color(0xFF4ECDC4),
+      surface: Color(0xFF1A1A2E),
+      onSurface: Colors.white,
+    ),
+    appBarTheme: const AppBarTheme(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      iconTheme: IconThemeData(color: Colors.white),
+      titleTextStyle: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+    ),
+    textTheme: const TextTheme(
+      bodyLarge: TextStyle(color: Colors.white),
+      bodyMedium: TextStyle(color: Colors.white70),
+    ),
   );
 
   static ThemeData get lightTheme => ThemeData(
     brightness: Brightness.light,
     scaffoldBackgroundColor: const Color(0xFFF5F5FF),
-    colorScheme: const ColorScheme.light(primary: Color(0xFF6C63FF)),
-    appBarTheme: const AppBarTheme(elevation: 0),
+    cardColor: Colors.white,
+    colorScheme: const ColorScheme.light(
+      primary: Color(0xFF6C63FF),
+      secondary: Color(0xFF4ECDC4),
+      surface: Colors.white,
+      onSurface: Color(0xFF1A1A2E),
+    ),
+    appBarTheme: const AppBarTheme(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      iconTheme: IconThemeData(color: Color(0xFF1A1A2E)),
+      titleTextStyle: TextStyle(color: Color(0xFF1A1A2E), fontSize: 20, fontWeight: FontWeight.bold),
+    ),
+    textTheme: const TextTheme(
+      bodyLarge: TextStyle(color: Color(0xFF1A1A2E)),
+      bodyMedium: TextStyle(color: Color(0xFF2E2E4A)),
+    ),
   );
 }

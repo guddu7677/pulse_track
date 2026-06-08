@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:get/get.dart';
+import 'package:pulse_tracker/core/services/haptic_service.dart';
+import 'package:pulse_tracker/data/models/task.dart';
 import 'task_controller.dart';
-import '../../data/models/task.dart';
-import '../../core/services/haptic_service.dart';
 
 class TaskBoardView extends StatelessWidget {
   const TaskBoardView({super.key});
@@ -11,14 +11,15 @@ class TaskBoardView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final controller = Get.find<TaskController>();
+    final theme = Theme.of(context);
     return Scaffold(
-      backgroundColor: const Color(0xFF0D0D1A),
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
-        title: const Text('Tasks', style: TextStyle(color: Colors.white)),
+        title: Text('Tasks', style: TextStyle(color: theme.colorScheme.onSurface)),
         actions: [
           IconButton(
-            icon: const Icon(Icons.add, color: Color(0xFF6C63FF)),
+            icon: Icon(Icons.add, color: theme.colorScheme.primary),
             onPressed: () => _showAddTask(context, controller),
           ),
         ],
@@ -28,14 +29,20 @@ class TaskBoardView extends StatelessWidget {
           return _SkeletonLoader();
         }
         if (controller.tasks.isEmpty) {
-          return const Center(
-            child: Text('No tasks yet. Tap + to add.', style: TextStyle(color: Colors.white38)),
+          return Center(
+            child: Text('No tasks yet. Tap + to add.', style: TextStyle(color: theme.colorScheme.onSurface.withOpacity(0.38))),
           );
         }
         return ReorderableListView.builder(
           padding: const EdgeInsets.all(16),
           itemCount: controller.tasks.length,
           onReorder: controller.reorderTasks,
+          onReorderStart: (index) {
+            Get.find<HapticService>().lightImpact();
+          },
+          onReorderEnd: (index) {
+            Get.find<HapticService>().successImpact();
+          },
           proxyDecorator: (child, index, animation) => Material(
             color: Colors.transparent,
             child: child,
@@ -56,25 +63,26 @@ class TaskBoardView extends StatelessWidget {
 
   void _showAddTask(BuildContext context, TaskController controller) {
     final textController = TextEditingController();
+    final theme = Theme.of(context);
     Get.bottomSheet(
       Container(
         padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
-        decoration: const BoxDecoration(
-          color: Color(0xFF1A1A2E),
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        decoration: BoxDecoration(
+          color: theme.cardColor,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2))),
+            Container(width: 40, height: 4, decoration: BoxDecoration(color: theme.colorScheme.onSurface.withOpacity(0.15), borderRadius: BorderRadius.circular(2))),
             const SizedBox(height: 20),
             TextField(
               controller: textController,
               autofocus: true,
-              style: const TextStyle(color: Colors.white),
-              decoration: const InputDecoration(
+              style: TextStyle(color: theme.colorScheme.onSurface),
+              decoration: InputDecoration(
                 hintText: 'Task title...',
-                hintStyle: TextStyle(color: Colors.white38),
+                hintStyle: TextStyle(color: theme.colorScheme.onSurface.withOpacity(0.38)),
                 border: InputBorder.none,
               ),
             ),
@@ -87,7 +95,7 @@ class TaskBoardView extends StatelessWidget {
                   Get.back();
                 }
               },
-              child: const Text('Add Task'),
+              child:  Text('Add Task',style: TextStyle(color: Colors.white),),
             ),
           ],
         ),
@@ -96,7 +104,86 @@ class TaskBoardView extends StatelessWidget {
   }
 }
 
-// Spring swipe card — Dismissible is FORBIDDEN per task spec
+class _AnimatedCheckmark extends StatefulWidget {
+  final bool isCompleted;
+  final double progress;
+  final VoidCallback onTap;
+
+  const _AnimatedCheckmark({
+    required this.isCompleted,
+    required this.progress,
+    required this.onTap,
+  });
+
+  @override
+  State<_AnimatedCheckmark> createState() => _AnimatedCheckmarkState();
+}
+
+class _AnimatedCheckmarkState extends State<_AnimatedCheckmark> with SingleTickerProviderStateMixin {
+  late AnimationController _checkController;
+  late Animation<double> _checkAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 300),
+    );
+    _checkAnimation = CurvedAnimation(
+      parent: _checkController,
+      curve: Curves.elasticOut,
+    );
+
+    if (widget.isCompleted) {
+      _checkController.value = 1.0;
+    }
+  }
+
+  @override
+  void didUpdateWidget(_AnimatedCheckmark oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isCompleted != oldWidget.isCompleted) {
+      if (widget.isCompleted) {
+        _checkController.forward();
+      } else {
+        _checkController.reverse();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _checkController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final uncompletedColor = theme.brightness == Brightness.dark
+        ? Colors.white24
+        : theme.colorScheme.onSurface.withOpacity(0.2);
+
+    return GestureDetector(
+      onTap: widget.onTap,
+      child: AnimatedBuilder(
+        animation: _checkAnimation,
+        builder: (context, _) {
+          return CustomPaint(
+            size: const Size(28, 28),
+            painter: _CheckmarkPainter(
+              isCompleted: widget.isCompleted,
+              progress: widget.isCompleted ? _checkAnimation.value : widget.progress,
+              uncompletedColor: uncompletedColor,
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
 class _SwipeTaskCard extends StatefulWidget {
   final Task task;
   final VoidCallback onComplete;
@@ -122,6 +209,14 @@ class _SwipeTaskCardState extends State<_SwipeTaskCard> with SingleTickerProvide
   void initState() {
     super.initState();
     _animController = AnimationController.unbounded(vsync: this);
+    
+    _animController.addListener(() {
+      if (mounted) {
+        setState(() {
+          _dragOffset = _animController.value;
+        });
+      }
+    });
   }
 
   @override
@@ -130,20 +225,14 @@ class _SwipeTaskCardState extends State<_SwipeTaskCard> with SingleTickerProvide
     super.dispose();
   }
 
-  void _onHorizontalUpdate(DragUpdateDetails details) {
-    setState(() => _dragOffset += details.delta.dx);
-  }
-
   void _onHorizontalEnd(DragEndDetails details) {
     if (_dragOffset > _completeThreshold) {
       widget.onComplete();
     }
-    // Spring back to origin regardless
     _springBack();
   }
 
   void _springBack() {
-    // SpringSimulation — Dismissible widget is forbidden, using physics directly
     const spring = SpringDescription(mass: 1, stiffness: 500, damping: 30);
     final simulation = SpringSimulation(spring, _dragOffset, 0, 0);
     _animController.animateWith(simulation).whenComplete(() {
@@ -153,7 +242,13 @@ class _SwipeTaskCardState extends State<_SwipeTaskCard> with SingleTickerProvide
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final swipeProgress = (_dragOffset / _completeThreshold).clamp(0.0, 1.0);
+
+    final startColor = theme.cardColor;
+    final endColor = isDark ? const Color(0xFF1A3A2E) : const Color(0xFFE8F5E9);
+    final cardColor = Color.lerp(startColor, endColor, swipeProgress);
 
     return GestureDetector(
       onHorizontalDragUpdate: _onHorizontalDragUpdate,
@@ -164,38 +259,48 @@ class _SwipeTaskCardState extends State<_SwipeTaskCard> with SingleTickerProvide
           margin: const EdgeInsets.only(bottom: 12),
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Color.lerp(const Color(0xFF1A1A2E), const Color(0xFF1A3A2E), swipeProgress),
+            color: cardColor,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.white.withOpacity(0.07)),
+            border: Border.all(color: theme.colorScheme.onSurface.withOpacity(0.07)),
+            boxShadow: isDark ? null : [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.03),
+                blurRadius: 6,
+                offset: const Offset(0, 2),
+              )
+            ],
           ),
           child: Row(
             children: [
-              // Custom checkmark via CustomPainter — no Icon widget
-              CustomPaint(
-                size: const Size(28, 28),
-                painter: _CheckmarkPainter(
-                  isCompleted: widget.task.isCompleted,
-                  progress: widget.task.isCompleted ? 1.0 : swipeProgress,
-                ),
+              _AnimatedCheckmark(
+                isCompleted: widget.task.isCompleted,
+                progress: widget.task.isCompleted ? 1.0 : swipeProgress,
+                onTap: widget.onComplete,
               ),
               const SizedBox(width: 16),
               Expanded(
-                child: Text(
-                  widget.task.title,
-                  style: TextStyle(
-                    color: widget.task.isCompleted ? Colors.white38 : Colors.white,
-                    decoration: widget.task.isCompleted ? TextDecoration.lineThrough : null,
-                    fontSize: 15,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      widget.task.title,
+                      style: TextStyle(
+                        color: widget.task.isCompleted 
+                            ? theme.colorScheme.onSurface.withOpacity(0.38) 
+                            : theme.colorScheme.onSurface,
+                        decoration: widget.task.isCompleted ? TextDecoration.lineThrough : null,
+                        fontSize: 15,
+                      ),
+                    ),
+                    if (swipeProgress > 0.1) ...[
+                      const SizedBox(height: 4),
+                      Text('✓ Done', style: TextStyle(color: const Color(0xFF4CAF50).withOpacity(swipeProgress), fontSize: 12, fontWeight: FontWeight.bold)),
+                    ]
+                  ],
                 ),
               ),
-              if (swipeProgress > 0.1)
-                Opacity(
-                  opacity: swipeProgress,
-                  child: const Text('✓ Done', style: TextStyle(color: Color(0xFF4CAF50), fontSize: 12)),
-                ),
-              // Drag handle for reorder
-              const Icon(Icons.drag_handle, color: Colors.white24, size: 20),
+              Icon(Icons.drag_handle, color: theme.colorScheme.onSurface.withOpacity(0.24), size: 20),
             ],
           ),
         ),
@@ -204,25 +309,28 @@ class _SwipeTaskCardState extends State<_SwipeTaskCard> with SingleTickerProvide
   }
 
   void _onHorizontalDragUpdate(DragUpdateDetails details) {
-    // Only allow right swipe
     if (_dragOffset + details.delta.dx < 0) return;
     setState(() => _dragOffset += details.delta.dx);
   }
 }
 
-// Custom checkmark drawn via CustomPainter — no external packages
 class _CheckmarkPainter extends CustomPainter {
   final bool isCompleted;
   final double progress;
+  final Color uncompletedColor;
 
-  _CheckmarkPainter({required this.isCompleted, required this.progress});
+  _CheckmarkPainter({
+    required this.isCompleted,
+    required this.progress,
+    required this.uncompletedColor,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
     final circlePaint = Paint()
       ..color = isCompleted
           ? const Color(0xFF6C63FF)
-          : Color.lerp(Colors.white24, const Color(0xFF6C63FF), progress)!
+          : Color.lerp(uncompletedColor, const Color(0xFF6C63FF), progress)!
       ..style = isCompleted ? PaintingStyle.fill : PaintingStyle.stroke
       ..strokeWidth = 2;
 
@@ -250,10 +358,11 @@ class _CheckmarkPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_CheckmarkPainter old) =>
-      old.isCompleted != isCompleted || old.progress != progress;
+      old.isCompleted != isCompleted || 
+      old.progress != progress ||
+      old.uncompletedColor != uncompletedColor;
 }
 
-// Skeleton loading screen while Hive data loads on cold start
 class _SkeletonLoader extends StatefulWidget {
   @override
   State<_SkeletonLoader> createState() => _SkeletonLoaderState();
@@ -301,6 +410,12 @@ class _SkeletonCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    
+    final baseColor = theme.cardColor;
+    final highlightColor = isDark ? const Color(0xFF2A2A3E) : const Color(0xFFE5E5F0);
+
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       height: 60,
@@ -309,7 +424,7 @@ class _SkeletonCard extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment(shimmerValue - 1, 0),
           end: Alignment(shimmerValue, 0),
-          colors: const [Color(0xFF1A1A2E), Color(0xFF2A2A3E), Color(0xFF1A1A2E)],
+          colors: [baseColor, highlightColor, baseColor],
         ),
       ),
     );

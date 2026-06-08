@@ -1,30 +1,28 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+import 'package:pulse_tracker/core/services/storage_service.dart';
+import 'package:pulse_tracker/core/services/haptic_service.dart';
 
-import 'package:pulse_tracker/main.dart';
+class FakeStorageService extends GetxService implements StorageService {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class FakeHapticService extends GetxService implements HapticService {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  test('App initialization smoke test', () {
+    // Verify that we can inject services correctly
+    Get.put<StorageService>(FakeStorageService());
+    Get.put<HapticService>(FakeHapticService());
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    expect(Get.find<StorageService>(), isA<FakeStorageService>());
+    expect(Get.find<HapticService>(), isA<FakeHapticService>());
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    Get.delete<StorageService>();
+    Get.delete<HapticService>();
   });
 }

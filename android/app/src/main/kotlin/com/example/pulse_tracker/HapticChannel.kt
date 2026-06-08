@@ -1,5 +1,4 @@
 package com.example.pulse_tracker
-
 import android.content.Context
 import android.os.Build
 import android.os.VibrationEffect
@@ -13,15 +12,12 @@ class HapticChannel(private val context: Context) {
     companion object {
         const val CHANNEL = "com.pulsetrack/haptic"
 
-        // Light pattern: single short tap
         private val LIGHT_TIMINGS = longArrayOf(0, 30)
         private val LIGHT_AMPLITUDES = intArrayOf(0, 80)
 
-        // Success pattern: two ascending taps
         private val SUCCESS_TIMINGS = longArrayOf(0, 40, 60, 60)
         private val SUCCESS_AMPLITUDES = intArrayOf(0, 100, 0, 180)
 
-        // Error pattern: three sharp pulses
         private val ERROR_TIMINGS = longArrayOf(0, 50, 40, 50, 40, 50)
         private val ERROR_AMPLITUDES = intArrayOf(0, 255, 0, 255, 0, 255)
     }

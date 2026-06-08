@@ -26,13 +26,18 @@ class AuthController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    // Worker: reset error display after 3 seconds
     debounce(authError, (_) {
       if (authError.value != AuthError.none && authState.value == AuthState.failed) {
         authError.value = AuthError.none;
         authState.value = AuthState.idle;
       }
     }, time: const Duration(seconds: 3));
+  }
+
+  @override
+  void onReady() {
+    super.onReady();
+    authenticateWithBiometric();
   }
 
   Future<void> authenticateWithBiometric() async {
@@ -42,10 +47,6 @@ class AuthController extends GetxController {
     try {
       final canCheck = await _localAuth.canCheckBiometrics;
       final isDeviceSupported = await _localAuth.isDeviceSupported();
-
-      // NOTE: iOS Simulator does not support biometrics — Face ID/Touch ID
-      // requires a physical device. On simulator, biometrics will be unavailable.
-      // On Android Emulator, fingerprint can be simulated via Extended Controls.
       if (!canCheck || !isDeviceSupported) {
         authError.value = AuthError.biometricNotAvailable;
         authState.value = AuthState.failed;

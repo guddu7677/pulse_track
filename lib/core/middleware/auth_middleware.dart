@@ -11,7 +11,6 @@ class AuthMiddleware extends GetMiddleware {
   RouteSettings? redirect(String? route) {
     final authController = Get.find<AuthController>();
     if (!authController.isAuthenticated.value) {
-      // Save intended route for post-login redirect
       authController.pendingRoute.value = route ?? AppRoutes.dashboard;
       return const RouteSettings(name: AppRoutes.auth);
     }

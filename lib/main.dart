@@ -31,18 +31,19 @@ class PulseTrackApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GetMaterialApp(
+    final themeController = Get.find<ThemeController>();
+    return Obx(() => GetMaterialApp(
       title: 'PulseTrack',
       debugShowCheckedModeBanner: false,
       theme: ThemeController.lightTheme,
       darkTheme: ThemeController.darkTheme,
-      themeMode: Get.find<ThemeController>().themeMode.value,
+      themeMode: themeController.themeMode.value,
       initialRoute: AppRoutes.auth,
       getPages: AppPages.pages,
       // Deep link handling — pulsetrack://habit/:id and pulsetrack://focus/:sessionId
       routingCallback: (routing) {
         // Named routes handle deep links via AppPages
       },
-    );
+    ));
   }
 }

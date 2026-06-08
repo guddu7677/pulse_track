@@ -1,8 +1,9 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:pulse_tracker/core/routes/app_routes.dart';
+import 'package:pulse_tracker/core/theme/theme_controller.dart';
 import 'dashboard_controller.dart';
-import '../../core/routes/app_routes.dart';
 
 class DashboardView extends StatelessWidget {
   const DashboardView({super.key});
@@ -10,14 +11,24 @@ class DashboardView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final controller = Get.find<DashboardController>();
+    final theme = Theme.of(context);
     return Scaffold(
-      backgroundColor: const Color(0xFF0D0D1A),
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
-        title: const Text('PulseTrack', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        title: Text('PulseTrack', style: TextStyle(color: theme.colorScheme.onSurface, fontWeight: FontWeight.bold)),
         actions: [
+          Obx(() => IconButton(
+            icon: Icon(
+              Get.find<ThemeController>().themeMode.value == ThemeMode.dark
+                  ? Icons.light_mode
+                  : Icons.dark_mode,
+              color: theme.colorScheme.primary,
+            ),
+            onPressed: () => Get.find<ThemeController>().toggleTheme(),
+          )),
           IconButton(
-            icon: const Icon(Icons.task_alt, color: Color(0xFF6C63FF)),
+            icon: Icon(Icons.task_alt, color: theme.colorScheme.primary),
             onPressed: () => Get.toNamed(AppRoutes.tasks),
           ),
         ],
@@ -27,10 +38,8 @@ class DashboardView extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Today\'s Progress', style: TextStyle(color: Colors.white54, fontSize: 14)),
+            Text('Today\'s Progress', style: TextStyle(color: theme.colorScheme.onSurface.withOpacity(0.6), fontSize: 14)),
             const SizedBox(height: 24),
-
-            // Concentric activity rings — CustomPainter, no SVG/chart packages
             Center(
               child: Obx(() => GestureDetector(
                 onTapUp: (details) => _handleRingTap(details, controller, context),
@@ -44,23 +53,55 @@ class DashboardView extends StatelessWidget {
               )),
             ),
             const SizedBox(height: 32),
+            Obx(() {
+              final reflow = Get.find<ThemeController>().isLargeText;
+              final legendItems = controller.rings.map((ring) {
+                final ringWidget = Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(width: 12, height: 12, decoration: BoxDecoration(shape: BoxShape.circle, color: Color(ring.color))),
+                    const SizedBox(width: 8),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(ring.label, style: TextStyle(color: theme.colorScheme.onSurface, fontSize: 14, fontWeight: FontWeight.w500)),
+                        Text('${(ring.progress * 100).round()}% completed', style: TextStyle(color: theme.colorScheme.onSurface.withOpacity(0.6), fontSize: 12)),
+                      ],
+                    ),
+                  ],
+                );
 
-            // Ring legend
-            Obx(() => Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: controller.rings.map((ring) => Column(
-                children: [
-                  Container(width: 12, height: 12, decoration: BoxDecoration(shape: BoxShape.circle, color: Color(ring.color))),
-                  const SizedBox(height: 4),
-                  Text(ring.label, style: const TextStyle(color: Colors.white54, fontSize: 11)),
-                  Text('${(ring.progress * 100).round()}%', style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold)),
-                ],
-              )).toList(),
-            )),
+                if (reflow) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8.0),
+                    child: ringWidget,
+                  );
+                } else {
+                  return Column(
+                    children: [
+                      Container(width: 12, height: 12, decoration: BoxDecoration(shape: BoxShape.circle, color: Color(ring.color))),
+                      const SizedBox(height: 4),
+                      Text(ring.label, style: TextStyle(color: theme.colorScheme.onSurface.withOpacity(0.6), fontSize: 11)),
+                      Text('${(ring.progress * 100).round()}%', style: TextStyle(color: theme.colorScheme.onSurface, fontSize: 13, fontWeight: FontWeight.bold)),
+                    ],
+                  );
+                }
+              }).toList();
+
+              if (reflow) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: legendItems,
+                );
+              } else {
+                return Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: legendItems,
+                );
+              }
+            }),
             const SizedBox(height: 40),
-
-            // Pomodoro timer
-            const Text('Focus Timer', style: TextStyle(color: Colors.white54, fontSize: 14)),
+            Text('Focus Timer', style: TextStyle(color: theme.colorScheme.onSurface.withOpacity(0.6), fontSize: 14)),
             const SizedBox(height: 16),
             Center(child: _PomodoroWidget()),
           ],
@@ -70,84 +111,60 @@ class DashboardView extends StatelessWidget {
   }
 
   void _handleRingTap(TapUpDetails details, DashboardController controller, BuildContext context) {
-    // Determine which ring was tapped based on distance from center
     final center = const Offset(140, 140);
     final tap = details.localPosition;
     final distance = (tap - center).distance;
 
     HabitRing? tappedRing;
-    if (distance < 60) tappedRing = controller.rings[2]; // inner
-    else if (distance < 95) tappedRing = controller.rings[1]; // middle
-    else if (distance < 130) tappedRing = controller.rings[0]; // outer
+    if (distance < 60) tappedRing = controller.rings[2]; 
+    else if (distance < 95) tappedRing = controller.rings[1]; 
+    else if (distance < 130) tappedRing = controller.rings[0]; 
 
-    if (tappedRing != null) _showHabitDetail(context, tappedRing);
-  }
-
-  void _showHabitDetail(BuildContext context, HabitRing ring) {
-    // Custom bottom sheet — NOT showModalBottomSheet defaults
-    showGeneralDialog(
-      context: context,
-      barrierDismissible: true,
-      barrierLabel: '',
-      barrierColor: Colors.black54,
-      transitionDuration: const Duration(milliseconds: 300),
-      transitionBuilder: (_, anim, __, child) {
-        return SlideTransition(
-          position: Tween<Offset>(begin: const Offset(0, 1), end: Offset.zero)
-              .animate(CurvedAnimation(parent: anim, curve: Curves.easeOutCubic)),
-          child: child,
-        );
-      },
-      pageBuilder: (_, __, ___) => Align(
-        alignment: Alignment.bottomCenter,
-        child: _HabitDetailSheet(ring: ring),
-      ),
-    );
+    if (tappedRing != null) controller.openHabitDetailSheet(tappedRing);
   }
 }
 
-// Custom bottom sheet with custom drag handle
-class _HabitDetailSheet extends StatelessWidget {
+class HabitDetailSheet extends StatelessWidget {
   final HabitRing ring;
-  const _HabitDetailSheet({required this.ring});
+  const HabitDetailSheet({required this.ring});
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Material(
       color: Colors.transparent,
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.fromLTRB(24, 12, 24, 40),
-        decoration: const BoxDecoration(
-          color: Color(0xFF1A1A2E),
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        decoration: BoxDecoration(
+          color: theme.cardColor,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Custom drag handle
             CustomPaint(
               size: const Size(60, 20),
-              painter: _DragHandlePainter(),
+              painter: _DragHandlePainter(theme.colorScheme.onSurface.withOpacity(0.15)),
             ),
             const SizedBox(height: 20),
             Row(
               children: [
                 Container(width: 16, height: 16, decoration: BoxDecoration(shape: BoxShape.circle, color: Color(ring.color))),
                 const SizedBox(width: 12),
-                Text(ring.label, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
+                Text(ring.label, style: TextStyle(color: theme.colorScheme.onSurface, fontSize: 20, fontWeight: FontWeight.bold)),
               ],
             ),
             const SizedBox(height: 16),
             LinearProgressIndicator(
               value: ring.progress,
-              backgroundColor: Colors.white12,
+              backgroundColor: theme.brightness == Brightness.dark ? Colors.white12 : Colors.black12,
               valueColor: AlwaysStoppedAnimation<Color>(Color(ring.color)),
               borderRadius: BorderRadius.circular(4),
               minHeight: 8,
             ),
             const SizedBox(height: 8),
-            Text('${(ring.progress * 100).round()}% complete today', style: const TextStyle(color: Colors.white54, fontSize: 13)),
+            Text('${(ring.progress * 100).round()}% complete today', style: TextStyle(color: theme.colorScheme.onSurface.withOpacity(0.6), fontSize: 13)),
           ],
         ),
       ),
@@ -156,20 +173,22 @@ class _HabitDetailSheet extends StatelessWidget {
 }
 
 class _DragHandlePainter extends CustomPainter {
+  final Color color;
+  _DragHandlePainter(this.color);
+
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = Colors.white24
+      ..color = color
       ..strokeWidth = 4
       ..strokeCap = StrokeCap.round;
     canvas.drawLine(Offset(size.width * 0.25, size.height / 2), Offset(size.width * 0.75, size.height / 2), paint);
   }
 
   @override
-  bool shouldRepaint(_) => false;
+  bool shouldRepaint(_DragHandlePainter old) => old.color != color;
 }
 
-// Activity rings CustomPainter — no SVG, no chart packages
 class _ActivityRingsPainter extends CustomPainter {
   final List<HabitRing> rings;
   final double animationValue;
@@ -186,7 +205,6 @@ class _ActivityRingsPainter extends CustomPainter {
       final radius = radii[i];
       final ring = rings[i];
 
-      // Background track
       final trackPaint = Paint()
         ..color = Color(ring.color).withOpacity(0.15)
         ..style = PaintingStyle.stroke
@@ -194,8 +212,6 @@ class _ActivityRingsPainter extends CustomPainter {
         ..strokeCap = StrokeCap.round;
 
       canvas.drawCircle(center, radius, trackPaint);
-
-      // Progress arc — animated via animationValue
       final progressPaint = Paint()
         ..color = Color(ring.color)
         ..style = PaintingStyle.stroke
@@ -205,7 +221,7 @@ class _ActivityRingsPainter extends CustomPainter {
       final sweepAngle = 2 * pi * ring.progress * animationValue;
       canvas.drawArc(
         Rect.fromCircle(center: center, radius: radius),
-        -pi / 2, // start from top
+        -pi / 2, 
         sweepAngle,
         false,
         progressPaint,
@@ -218,7 +234,6 @@ class _ActivityRingsPainter extends CustomPainter {
       old.animationValue != animationValue || old.rings != rings;
 }
 
-// Pomodoro widget with circular countdown arc
 class _PomodoroWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -229,30 +244,47 @@ class _PomodoroWidget extends StatelessWidget {
           width: 180,
           height: 180,
           child: CustomPaint(
-            painter: _PomodoroPainter(progress: controller.pomodoroProgress),
+            painter: _PomodoroPainter(
+              progress: controller.pomodoroProgress,
+              colorScheme: Theme.of(context).colorScheme,
+            ),
             child: Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(controller.pomodoroTimeDisplay, style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.bold, fontFeatures: [FontFeature.tabularFigures()])),
-                  const Text('FOCUS', style: TextStyle(color: Colors.white38, fontSize: 11, letterSpacing: 2)),
+                  Text(controller.pomodoroTimeDisplay, style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 32, fontWeight: FontWeight.bold, fontFeatures: const [FontFeature.tabularFigures()])),
+                  Text('FOCUS', style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.4), fontSize: 11, letterSpacing: 2)),
                 ],
               ),
             ),
           ),
         ),
         const SizedBox(height: 20),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
+        Obx(() {
+          final theme = Theme.of(context);
+          final reflow = Get.find<ThemeController>().isLargeText;
+          final buttons = [
             if (controller.pomodoroState.value == PomodoroState.idle || controller.pomodoroState.value == PomodoroState.paused)
-              _PomodoroButton(label: 'Start', color: const Color(0xFF6C63FF), onTap: controller.startPomodoro),
+              _PomodoroButton(label: 'Start', color: theme.colorScheme.primary, onTap: controller.startPomodoro),
             if (controller.pomodoroState.value == PomodoroState.running)
               _PomodoroButton(label: 'Pause', color: Colors.orange, onTap: controller.pausePomodoro),
-            const SizedBox(width: 12),
-            _PomodoroButton(label: 'Reset', color: Colors.white24, onTap: controller.resetPomodoro),
-          ],
-        ),
+            if (!reflow) const SizedBox(width: 12),
+            if (reflow) const SizedBox(height: 12),
+            _PomodoroButton(label: 'Reset', color: theme.colorScheme.onSurface.withOpacity(0.12), onTap: controller.resetPomodoro),
+          ];
+
+          if (reflow) {
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: buttons,
+            );
+          } else {
+            return Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: buttons,
+            );
+          }
+        }),
       ],
     ));
   }
@@ -266,12 +298,19 @@ class _PomodoroButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isReset = label == 'Reset';
+    final textColor = isReset ? theme.colorScheme.onSurface : Colors.white;
+
     return GestureDetector(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
         decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(20)),
-        child: Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+        child: Text(
+          label,
+          style: TextStyle(color: textColor, fontWeight: FontWeight.w600),
+        ),
       ),
     );
   }
@@ -279,27 +318,26 @@ class _PomodoroButton extends StatelessWidget {
 
 class _PomodoroPainter extends CustomPainter {
   final double progress;
-  _PomodoroPainter({required this.progress});
+  final ColorScheme colorScheme;
+  _PomodoroPainter({required this.progress, required this.colorScheme});
 
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
     final radius = size.width / 2 - 10;
 
-    // Background track
     canvas.drawCircle(center, radius, Paint()
-      ..color = Colors.white.withOpacity(0.07)
+      ..color = colorScheme.onSurface.withOpacity(0.07)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 8);
 
-    // Progress arc
     canvas.drawArc(
       Rect.fromCircle(center: center, radius: radius),
       -pi / 2,
       2 * pi * progress,
       false,
       Paint()
-        ..color = const Color(0xFF6C63FF)
+        ..color = colorScheme.primary
         ..style = PaintingStyle.stroke
         ..strokeWidth = 8
         ..strokeCap = StrokeCap.round,
@@ -307,5 +345,6 @@ class _PomodoroPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_PomodoroPainter old) => old.progress != progress;
+  bool shouldRepaint(_PomodoroPainter old) =>
+      old.progress != progress || old.colorScheme != colorScheme;
 }

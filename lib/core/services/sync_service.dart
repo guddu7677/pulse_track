@@ -1,7 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'storage_service.dart';
-
 class SyncService extends GetxService {
   static const _channel = MethodChannel('com.pulsetrack/sync');
 
@@ -11,8 +10,9 @@ class SyncService extends GetxService {
   @override
   void onInit() {
     super.onInit();
-    // Listen for sync requests from native WorkManager (headless engine calls this)
     _channel.setMethodCallHandler(_handleNativeCall);
+    _channel.invokeMethod('backgroundReady').catchError((e) {
+    });
   }
 
   Future<dynamic> _handleNativeCall(MethodCall call) async {
@@ -26,24 +26,17 @@ class SyncService extends GetxService {
     if (isSyncing.value) return false;
     isSyncing.value = true;
     try {
-      // Check overdue habits from Hive and update states
       final storage = Get.find<StorageService>();
-      final habitsMap = storage.habits.toMap();
+      final habits = storage.habits.values.toList();
 
       final now = DateTime.now();
       int overdueCount = 0;
 
-      for (final entry in habitsMap.entries) {
-        final habit = entry.value as Map?;
-        if (habit == null) continue;
-        final dueDateStr = habit['dueDate'] as String?;
-        if (dueDateStr != null) {
-          final due = DateTime.tryParse(dueDateStr);
-          if (due != null && due.isBefore(now) && habit['completed'] != true) {
-            overdueCount++;
-            // Mark as overdue in Hive
-            await storage.put('habits', entry.key, {...habit, 'overdue': true});
-          }
+      for (final habit in habits) {
+        if (habit.dueDate.isBefore(now) && !habit.isCompleted && !habit.isOverdue) {
+          overdueCount++;
+          habit.isOverdue = true;
+          await habit.save();
         }
       }
 

@@ -1,48 +1,39 @@
 import 'package:get/get.dart';
-import '../../core/services/haptic_service.dart';
-import '../../core/services/storage_service.dart';
-import '../../data/models/task.dart';
+import 'package:pulse_tracker/core/services/haptic_service.dart';
+import 'package:pulse_tracker/data/models/task.dart';
+import 'package:pulse_tracker/data/repositories/task_repository.dart';
+import 'package:pulse_tracker/domain/use_cases/complete_task.dart';
+import 'package:pulse_tracker/domain/use_cases/get_tasks.dart';
 
 class TaskController extends GetxController {
+  final GetTasksUseCase _getTasksUseCase;
+  final CompleteTaskUseCase _completeTaskUseCase;
+  final TaskRepository _repository;
   final _haptic = Get.find<HapticService>();
-  final _storage = Get.find<StorageService>();
 
   final tasks = RxList<Task>([]);
   final isLoading = true.obs;
+
+  TaskController(this._getTasksUseCase, this._completeTaskUseCase, this._repository);
 
   @override
   void onInit() {
     super.onInit();
     _loadTasks();
 
-    // Worker: auto-save whenever tasks list changes, debounced 500ms
     debounce(tasks, (_) => _persistTasks(), time: const Duration(milliseconds: 500));
   }
 
   Future<void> _loadTasks() async {
     isLoading.value = true;
-    await Future.delayed(const Duration(milliseconds: 300)); // simulate Hive read
-
-    final box = _storage.tasks;
-    final loaded = box.values.map((v) {
-      try {
-        return Task.fromMap(Map<String, dynamic>.from(v as Map));
-      } catch (_) {
-        return null;
-      }
-    }).whereType<Task>().toList();
-
-    loaded.sort((a, b) => a.order.compareTo(b.order));
+    await Future.delayed(const Duration(milliseconds: 300)); 
+    final loaded = await _getTasksUseCase();
     tasks.assignAll(loaded);
     isLoading.value = false;
   }
 
   Future<void> _persistTasks() async {
-    final box = _storage.tasks;
-    await box.clear();
-    for (final task in tasks) {
-      await box.put(task.id, task.toMap());
-    }
+    await _repository.saveTasks(tasks);
   }
 
   void addTask(String title, {String category = 'general'}) {
@@ -57,10 +48,9 @@ class TaskController extends GetxController {
     _haptic.lightImpact();
   }
 
-  void completeTask(String id) {
-    final index = tasks.indexWhere((t) => t.id == id);
-    if (index == -1) return;
-    tasks[index] = tasks[index].copyWith(isCompleted: !tasks[index].isCompleted);
+  void completeTask(String id) async {
+    final updatedList = await _completeTaskUseCase(tasks, id);
+    tasks.assignAll(updatedList);
     tasks.refresh();
     _haptic.successImpact();
   }
@@ -74,11 +64,10 @@ class TaskController extends GetxController {
     if (oldIndex < newIndex) newIndex -= 1;
     final task = tasks.removeAt(oldIndex);
     tasks.insert(newIndex, task);
-    // Update order field for all tasks
     for (int i = 0; i < tasks.length; i++) {
       tasks[i] = tasks[i].copyWith(order: i);
     }
     tasks.refresh();
-    _haptic.lightImpact(); // haptic tick on reorder
+    _haptic.lightImpact(); 
   }
 }

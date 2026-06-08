@@ -9,30 +9,24 @@ class AuthView extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = Get.find<AuthController>();
     return Scaffold(
-      backgroundColor: const Color(0xFF0D0D1A),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         child: Obx(() => Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             const SizedBox(height: 40),
-            const Icon(Icons.track_changes, color: Color(0xFF6C63FF), size: 64),
+            Icon(Icons.track_changes, color: Theme.of(context).colorScheme.primary, size: 64),
             const SizedBox(height: 16),
-            const Text('PulseTrack', style: TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.bold)),
+            Text('PulseTrack', style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 28, fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
-            const Text('Authenticate to continue', style: TextStyle(color: Colors.white54, fontSize: 14)),
+            Text('Authenticate to continue', style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6), fontSize: 14)),
             const SizedBox(height: 48),
-
-            // PIN dots
             _PinDotsWidget(pin: controller.enteredPin.value),
             const SizedBox(height: 16),
-
-            // Error message
             if (controller.authError.value != AuthError.none)
               _ErrorBanner(error: controller.authError.value),
 
             const SizedBox(height: 32),
-
-            // Custom PIN pad — no external packages, CustomPainter used for circles
             _CustomPinPad(
               onDigit: controller.onPinDigitEntered,
               onDelete: controller.onPinDeleted,
@@ -45,46 +39,64 @@ class AuthView extends StatelessWidget {
   }
 }
 
-// PIN dots drawn via CustomPainter — no external packages
 class _PinDotsWidget extends StatelessWidget {
   final String pin;
   const _PinDotsWidget({required this.pin});
 
   @override
   Widget build(BuildContext context) {
-    return CustomPaint(
-      size: const Size(160, 24),
-      painter: _PinDotsPainter(filledCount: pin.length),
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: List.generate(4, (index) {
+        final filled = index < pin.length;
+        final theme = Theme.of(context);
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutBack,
+          width: filled ? 18 : 12,
+          height: filled ? 18 : 12,
+          margin: const EdgeInsets.symmetric(horizontal: 10),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: filled
+                ? const Color(0xFF6C63FF)
+                : (theme.brightness == Brightness.dark
+                    ? Colors.white24
+                    : theme.colorScheme.onSurface.withOpacity(0.15)),
+            boxShadow: filled ? [
+              BoxShadow(
+                color: const Color(0xFF6C63FF).withOpacity(0.5),
+                blurRadius: 8,
+                spreadRadius: 1,
+              )
+            ] : null,
+          ),
+          child: CustomPaint(
+            size: Size.infinite,
+            painter: _PinDotPainter(filled: filled),
+          ),
+        );
+      }),
     );
   }
 }
 
-class _PinDotsPainter extends CustomPainter {
-  final int filledCount;
-  _PinDotsPainter({required this.filledCount});
+class _PinDotPainter extends CustomPainter {
+  final bool filled;
+  _PinDotPainter({required this.filled});
 
   @override
   void paint(Canvas canvas, Size size) {
-    const dotRadius = 10.0;
-    const spacing = 36.0;
-    final startX = (size.width - (3 * spacing)) / 2;
-
-    for (int i = 0; i < 4; i++) {
-      final cx = startX + i * spacing;
-      final cy = size.height / 2;
-
-      final filled = i < filledCount;
+    if (filled) {
       final paint = Paint()
-        ..color = filled ? const Color(0xFF6C63FF) : Colors.white24
-        ..style = filled ? PaintingStyle.fill : PaintingStyle.stroke
-        ..strokeWidth = 2;
-
-      canvas.drawCircle(Offset(cx, cy), dotRadius, paint);
+        ..color = Colors.white.withOpacity(0.9)
+        ..style = PaintingStyle.fill;
+      canvas.drawCircle(Offset(size.width / 2, size.height / 2), size.width / 4, paint);
     }
   }
 
   @override
-  bool shouldRepaint(_PinDotsPainter old) => old.filledCount != filledCount;
+  bool shouldRepaint(_PinDotPainter old) => old.filled != filled;
 }
 
 class _ErrorBanner extends StatelessWidget {
@@ -115,7 +127,6 @@ class _ErrorBanner extends StatelessWidget {
   }
 }
 
-// Custom PIN pad — no external packages
 class _CustomPinPad extends StatelessWidget {
   final void Function(String) onDigit;
   final VoidCallback onDelete;
@@ -146,13 +157,13 @@ class _CustomPinPad extends StatelessWidget {
           children: [
             _PinButton(
               label: '',
-              child: const Icon(Icons.fingerprint, color: Color(0xFF6C63FF), size: 28),
+              child: Icon(Icons.fingerprint, color: Theme.of(context).colorScheme.primary, size: 28),
               onTap: onBiometric,
             ),
             _PinButton(label: '0', onTap: () => onDigit('0')),
             _PinButton(
               label: '',
-              child: const Icon(Icons.backspace_outlined, color: Colors.white54, size: 24),
+              child: Icon(Icons.backspace_outlined, color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6), size: 24),
               onTap: onDelete,
             ),
           ],
@@ -162,7 +173,7 @@ class _CustomPinPad extends StatelessWidget {
   }
 }
 
-class _PinButton extends StatelessWidget {
+class _PinButton extends StatefulWidget {
   final String label;
   final Widget? child;
   final VoidCallback onTap;
@@ -170,9 +181,22 @@ class _PinButton extends StatelessWidget {
   const _PinButton({required this.label, required this.onTap, this.child});
 
   @override
+  State<_PinButton> createState() => _PinButtonState();
+}
+
+class _PinButtonState extends State<_PinButton> {
+  bool _isPressed = false;
+
+  @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return GestureDetector(
-      onTap: onTap,
+      onTapDown: (_) => setState(() => _isPressed = true),
+      onTapUp: (_) => setState(() => _isPressed = false),
+      onTapCancel: () => setState(() => _isPressed = false),
+      onTap: widget.onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 100),
         width: 80,
@@ -180,12 +204,25 @@ class _PinButton extends StatelessWidget {
         margin: const EdgeInsets.all(8),
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: Colors.white.withOpacity(0.07),
+          color: _isPressed 
+              ? theme.colorScheme.primary.withOpacity(0.4) 
+              : (isDark ? Colors.white.withOpacity(0.07) : Colors.black.withOpacity(0.05)),
+          border: Border.all(
+            color: _isPressed ? theme.colorScheme.primary : Colors.transparent,
+            width: 1.5,
+          ),
+          boxShadow: _isPressed ? [
+            BoxShadow(
+              color: theme.colorScheme.primary.withOpacity(0.2),
+              blurRadius: 10,
+              spreadRadius: 2,
+            )
+          ] : null,
         ),
         child: Center(
-          child: child ?? Text(
-            label,
-            style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w400),
+          child: widget.child ?? Text(
+            widget.label,
+            style: TextStyle(color: theme.colorScheme.onSurface, fontSize: 24, fontWeight: FontWeight.w400),
           ),
         ),
       ),
