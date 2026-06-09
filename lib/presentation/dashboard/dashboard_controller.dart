@@ -27,8 +27,8 @@ class DashboardController extends GetxController with GetTickerProviderStateMixi
   final ringAnimation = 0.0.obs; 
 
   final pomodoroState = PomodoroState.idle.obs;
-  final pomodoroSecondsLeft = (25 * 60).obs;
-  static const _totalSeconds = 25 * 60;
+  final pomodoroSecondsLeft = (15 * 60).obs;
+  static const _totalSeconds = 15 * 60;
   Timer? _pomodoroTimer;
 
   @override

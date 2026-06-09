@@ -4,16 +4,21 @@ import 'package:get/get.dart';
 
 enum FontScale { normal, large, extraLarge }
 
-class ThemeController extends GetxController {
+class ThemeController extends GetxController with WidgetsBindingObserver {
   static const _fontScaleChannel = EventChannel('com.pulsetrack/font_scale');
 
-  final themeMode = ThemeMode.dark.obs;
+  final themeMode = ThemeMode.system.obs;
   final fontScale = FontScale.normal.obs;
+  final platformBrightnessTrigger = false.obs;
 
   @override
   void onInit() {
     super.onInit();
-    ever(themeMode, (_) => Get.changeThemeMode(themeMode.value));
+    WidgetsBinding.instance.addObserver(this);
+  
+    ever(themeMode, (_) => _updateTheme());
+    
+    _updateTheme();
     _fontScaleChannel.receiveBroadcastStream().listen(
       (dynamic scale) {
         final s = (scale as num).toDouble();
@@ -29,8 +34,41 @@ class ThemeController extends GetxController {
     );
   }
 
+  @override
+  void onClose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.onClose();
+  }
+
+  @override
+  void didChangePlatformBrightness() {
+    super.didChangePlatformBrightness();
+    platformBrightnessTrigger.value = !platformBrightnessTrigger.value;
+    _updateTheme();
+  }
+
+  void _updateTheme() {
+    if (themeMode.value == ThemeMode.system) {
+      final isPlatformDark = Get.isPlatformDarkMode;
+      Get.changeThemeMode(isPlatformDark ? ThemeMode.dark : ThemeMode.light);
+    } else {
+      Get.changeThemeMode(themeMode.value);
+    }
+  }
+
   void toggleTheme() {
-    themeMode.value = themeMode.value == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
+    final isDark = themeMode.value == ThemeMode.system
+        ? Get.isPlatformDarkMode
+        : themeMode.value == ThemeMode.dark;
+    themeMode.value = isDark ? ThemeMode.light : ThemeMode.dark;
+  }
+
+  bool get isDarkTheme {
+    if (themeMode.value == ThemeMode.system) {
+      final _ = platformBrightnessTrigger.value;
+      return Get.isPlatformDarkMode;
+    }
+    return themeMode.value == ThemeMode.dark;
   }
 
   bool get isLargeText => fontScale.value != FontScale.normal;

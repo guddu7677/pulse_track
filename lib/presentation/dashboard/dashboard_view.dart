@@ -18,15 +18,19 @@ class DashboardView extends StatelessWidget {
         backgroundColor: Colors.transparent,
         title: Text('PulseTrack', style: TextStyle(color: theme.colorScheme.onSurface, fontWeight: FontWeight.bold)),
         actions: [
-          Obx(() => IconButton(
-            icon: Icon(
-              Get.find<ThemeController>().themeMode.value == ThemeMode.dark
-                  ? Icons.light_mode
-                  : Icons.dark_mode,
-              color: theme.colorScheme.primary,
-            ),
-            onPressed: () => Get.find<ThemeController>().toggleTheme(),
-          )),
+          Obx(() {
+            final themeController = Get.find<ThemeController>();
+            final isDark = themeController.themeMode.value == ThemeMode.system
+                ? Get.isPlatformDarkMode
+                : themeController.themeMode.value == ThemeMode.dark;
+            return IconButton(
+              icon: Icon(
+                isDark ? Icons.light_mode : Icons.dark_mode,
+                color: theme.colorScheme.primary,
+              ),
+              onPressed: () => themeController.toggleTheme(),
+            );
+          }),
           IconButton(
             icon: Icon(Icons.task_alt, color: theme.colorScheme.primary),
             onPressed: () => Get.toNamed(AppRoutes.tasks),

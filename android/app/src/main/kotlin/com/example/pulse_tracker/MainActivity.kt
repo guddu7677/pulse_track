@@ -1,5 +1,4 @@
 package com.example.pulse_tracker
-
 import android.content.res.Configuration
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
